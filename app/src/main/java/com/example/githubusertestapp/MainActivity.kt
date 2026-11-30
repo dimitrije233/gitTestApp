@@ -31,12 +31,7 @@ class MainActivity : ComponentActivity() {
                     onPrimary = Color.Black,
                     onSurface = Color.White
                 ),
-                typography = Typography(
-                    bodyLarge = TextStyle(color = Color.White),
-                    bodyMedium = TextStyle(color = Color.White),
-                    bodySmall = TextStyle(color = Color.Gray),
-                    titleMedium = TextStyle(color = Color.White)
-                )
+                typography = Typography() // Use defaults to preserve font sizes/heights
             ) {
                 GitHubApp()
             }

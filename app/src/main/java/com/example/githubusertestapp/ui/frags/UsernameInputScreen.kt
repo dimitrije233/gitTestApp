@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
@@ -28,33 +29,34 @@ import androidx.navigation.NavController
 @Composable
 fun UsernameInputScreen(navController: NavController) {
     var username by remember { mutableStateOf("") }
+    val colors = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(colors.background)
             .padding(16.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("Enter GitHub Username", color = Color.White, fontSize = 18.sp, fontFamily = FontFamily.Monospace)
+        Text("Enter GitHub Username", color = colors.onSurface, fontFamily = FontFamily.Monospace)
         Spacer(Modifier.height(8.dp))
         TextField(
             value = username,
             onValueChange = { username = it },
             colors = TextFieldDefaults.colors(
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                focusedContainerColor = Color.DarkGray,
-                unfocusedContainerColor = Color.DarkGray,
-                cursorColor = Color.White
+                focusedTextColor = colors.onSurface,
+                unfocusedTextColor = colors.onSurface,
+                focusedContainerColor = colors.surface,
+                unfocusedContainerColor = colors.surface,
+                cursorColor = colors.primary
             )
         )
 
         Spacer(Modifier.height(16.dp))
         Button(onClick = {
             if (username.isNotBlank()) navController.navigate("repos/$username")
-        }, colors = ButtonDefaults.buttonColors(containerColor = Color.White)) {
-            Text("Search", color = Color.Black,fontFamily = FontFamily.Monospace)
+        }, colors = ButtonDefaults.buttonColors(containerColor = colors.primary)) {
+            Text("Search", color = colors.onPrimary, fontFamily = FontFamily.Monospace)
         }
     }
 }

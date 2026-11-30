@@ -15,7 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -24,36 +24,34 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
-import com.example.githubusertestapp.utils.Resource
-import com.example.githubusertestapp.viewModel.DetailsViewModel
 import coil.compose.AsyncImage
 import com.example.githubusertestapp.ui.components.TopBar
+import com.example.githubusertestapp.utils.Resource
+import com.example.githubusertestapp.viewModel.DetailsViewModel
 
 @Composable
 fun RepoDetailsScreen(user: String, repo: String, navController: NavController,
                       viewModel: DetailsViewModel = hiltViewModel()) {
-    LaunchedEffect(Unit) { viewModel.loadDetails(user, repo) }
+    LaunchedEffect(user, repo) { viewModel.loadDetails(user, repo) }
     val headerState = viewModel.headerState
     val tagsState = viewModel.tagsState
+    val colors = MaterialTheme.colorScheme
     Scaffold(
         topBar = {
             TopBar(title = "Repo Details", onBack = { navController.popBackStack() })
         },
-        containerColor = Color.Black
+        containerColor = colors.background
     ) { padding ->
         LazyColumn(modifier = Modifier.padding(padding)) {
             item {
                 when (headerState) {
-                    is Resource.Loading -> CircularProgressIndicator(color = Color.White)
+                    is Resource.Loading -> CircularProgressIndicator(color = colors.primary)
                     is Resource.Error -> Text(
                         "Error: ${headerState.message}",
-                        color = Color.Red,
-                        fontFamily = FontFamily.Monospace
+                        color = colors.error
                     )
 
                     is Resource.Success -> {
@@ -61,7 +59,7 @@ fun RepoDetailsScreen(user: String, repo: String, navController: NavController,
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             AsyncImage(
                                 model = userInfo.avatar_url,
-                                contentDescription = null,
+                                contentDescription = "Avatar of ${userInfo.login}",
                                 modifier = Modifier
                                     .size(80.dp)
                                     .clip(CircleShape)
@@ -73,18 +71,15 @@ fun RepoDetailsScreen(user: String, repo: String, navController: NavController,
                             Column {
                                 Text(
                                     userInfo.login,
-                                    color = Color.White,
-                                    fontFamily = FontFamily.Monospace
+                                    color = colors.onSurface
                                 )
                                 Text(
                                     repoInfo.name,
-                                    color = Color.White,
-                                    fontFamily = FontFamily.Monospace
+                                    color = colors.onSurface
                                 )
                                 Text(
-                                    "Forks: ${repoInfo.forks_count} Watchers: ${repoInfo.watchers_count}",
-                                    color = Color.Gray,
-                                    fontFamily = FontFamily.Monospace
+                                    "Forks: ${repoInfo.forks_count} Stars: ${repoInfo.stargazers_count}",
+                                    color = colors.onSurfaceVariant
                                 )
                             }
                         }
@@ -94,25 +89,23 @@ fun RepoDetailsScreen(user: String, repo: String, navController: NavController,
             }
 
             when (tagsState) {
-                is Resource.Loading -> item { CircularProgressIndicator(color = Color.White) }
-                is Resource.Error -> item { Text("${tagsState.message}", color = Color.Red) }
+                is Resource.Loading -> item { CircularProgressIndicator(color = colors.primary) }
+                is Resource.Error -> item { Text("${tagsState.message}", color = colors.error) }
                 is Resource.Success -> {
                     items(tagsState.data) { tag ->
                         Column(modifier = Modifier.padding(vertical = 8.dp)) {
                             Text(
                                 tag.name,
-                                color = Color.White,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontFamily = FontFamily.Monospace
+                                color = colors.onSurface,
+                                style = MaterialTheme.typography.bodyLarge
                             )
                             Text(
                                 tag.commit.sha,
-                                color = Color.Gray,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontFamily = FontFamily.Monospace
+                                color = colors.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall
                             )
-                            Divider(
-                                color = Color.White,
+                            HorizontalDivider(
+                                color = colors.onSurface,
                                 modifier = Modifier
                                     .height(1.dp)
                                     .fillMaxWidth()

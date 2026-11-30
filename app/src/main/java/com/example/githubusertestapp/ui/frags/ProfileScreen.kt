@@ -31,36 +31,41 @@ import com.example.githubusertestapp.viewModel.ProfileViewModel
 fun ProfileScreen(username: String, navController: NavController, viewModel: ProfileViewModel = hiltViewModel()) {
     LaunchedEffect(Unit) { viewModel.loadUser(username) }
     val state = viewModel.userState
+    val colors = MaterialTheme.colorScheme
     Scaffold(
         topBar = {
-            TopBar(title = "Repo Details", onBack = { navController.popBackStack() })
+            TopBar(title = "Profile", onBack = { navController.popBackStack() })
         },
-        containerColor = Color.Black
+        containerColor = colors.background
     ) { padding ->
         Box(
-            modifier = Modifier.fillMaxSize().background(Color.Black).padding(32.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colors.background)
+                .padding(padding)
+                .padding(32.dp),
             contentAlignment = Alignment.Center
         ) {
             when (state) {
-                is Resource.Loading -> CircularProgressIndicator(color = Color.White)
-                is Resource.Error -> Text("${state.message}", color = Color.Red)
+                is Resource.Loading -> CircularProgressIndicator(color = colors.primary)
+                is Resource.Error -> Text("${state.message}", color = colors.error)
                 is Resource.Success -> {
                     val user = state.data
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         AsyncImage(
                             model = user.avatar_url,
-                            contentDescription = null,
+                            contentDescription = "Avatar of ${user.login}",
                             modifier = Modifier.size(160.dp).clip(CircleShape)
                         )
                         Spacer(Modifier.height(16.dp))
                         Text(
                             user.login,
-                            color = Color.White,
+                            color = colors.onSurface,
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
                             user.bio ?: "No bio",
-                            color = Color.Gray,
+                            color = colors.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
