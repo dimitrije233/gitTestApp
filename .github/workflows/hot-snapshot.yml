@@ -1,0 +1,50 @@
+name: Hot repository star snapshots
+
+# Records one star-count snapshot per day for the Hot Repositories feature.
+# The history cannot be reconstructed after the fact, so this runs even while
+# the Android app is unfinished. It only writes data; it never touches app code.
+on:
+  schedule:
+    # 06:17 UTC. An off-hour minute avoids the top-of-hour congestion that
+    # delays GitHub's scheduled runners.
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hot-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Collect star snapshots
+        env:
+          # A token with public-repository read access. The default
+          # GITHUB_TOKEN is enough to start; switch to a fine-grained PAT
+          # stored as a secret if the run starts hitting rate limits.
+          GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
+        run: python hot/snapshot.py --output hot/snapshots.json
+
+      - name: Commit updated snapshots
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add hot/snapshots.json
+          if git diff --cached --quiet; then
+            echo "No snapshot changes to commit."
+          else
+            git commit -m "Record daily star snapshots"
+            git push
+          fi
