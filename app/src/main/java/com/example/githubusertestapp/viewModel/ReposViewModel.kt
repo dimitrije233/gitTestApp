@@ -7,9 +7,11 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.githubusertestapp.model.Repo
+import com.example.githubusertestapp.model.User
 import com.example.githubusertestapp.repos.GitHubRepository
 import com.example.githubusertestapp.utils.Resource
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -21,6 +23,9 @@ class ReposViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle
 ): ViewModel() {
     var state by mutableStateOf<Resource<List<Repo>>>(Resource.Loading)
+        private set
+
+    var userState by mutableStateOf<Resource<User>>(Resource.Loading)
         private set
 
     var searchQuery by mutableStateOf("")
@@ -41,9 +46,28 @@ class ReposViewModel @Inject constructor(
         savedStateHandle[KEY_USERNAME] = username
         viewModelScope.launch {
             state = Resource.Loading
-            repository.getUserRepos(username)
+            userState = Resource.Loading
+
+            val userDeferred = async { repository.getUser(username) }
+            val reposDeferred = async { repository.getUserRepos(username) }
+
+            val userResult = userDeferred.await()
+            val reposResult = reposDeferred.await()
+
+            userResult
+                .onSuccess { userState = Resource.Success(it) }
+                .onFailure { userState = Resource.Error(it.message ?: "Failed to find user") }
+
+            reposResult
                 .onSuccess { state = Resource.Success(it) }
-                .onFailure { state = Resource.Error(it.message ?: "Unknown error") }
+                .onFailure {
+                    // If user was found but repos failed (e.g. 0 repos or forbidden), don't fail completely
+                    state = if (userResult.isSuccess) {
+                        Resource.Success(emptyList())
+                    } else {
+                        Resource.Error(it.message ?: "Unknown error")
+                    }
+                }
         }
     }
 }

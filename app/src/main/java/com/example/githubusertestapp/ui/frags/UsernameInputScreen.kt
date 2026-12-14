@@ -58,5 +58,12 @@ fun UsernameInputScreen(navController: NavController) {
         }, colors = ButtonDefaults.buttonColors(containerColor = colors.primary)) {
             Text("Search", color = colors.onPrimary, fontFamily = FontFamily.Monospace)
         }
+
+        Spacer(Modifier.height(24.dp))
+        Button(onClick = {
+            navController.navigate("watchlist")
+        }, colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceVariant)) {
+            Text("View Watchlist", color = colors.onSurface, fontFamily = FontFamily.Monospace)
+        }
     }
 }

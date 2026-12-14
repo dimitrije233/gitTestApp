@@ -11,7 +11,7 @@ data class Repo(
     @SerializedName("watchers_count")
     val watchers_count: Int = 0,
     @SerializedName("stargazers_count")
-    val stargazers_count: Int = watchers_count,
+    val stargazers_count: Int = 0,
     @SerializedName("description")
     val description: String? = null
 )

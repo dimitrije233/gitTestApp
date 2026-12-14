@@ -66,6 +66,12 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.4.0")
     kapt ("com.google.dagger:hilt-compiler:2.48")
 
+    // Room database for Watchlist
+    val roomVersion = "2.6.1"
+    implementation("androidx.room:room-runtime:$roomVersion")
+    implementation("androidx.room:room-ktx:$roomVersion")
+    kapt("androidx.room:room-compiler:$roomVersion")
+
 
 
 

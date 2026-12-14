@@ -4,7 +4,7 @@ import com.example.githubusertestapp.model.Repo
 import com.example.githubusertestapp.model.Tag
 import com.example.githubusertestapp.model.User
 import com.example.githubusertestapp.network.GitHubApi
-import kotlinx.coroutines.CancellationException
+import com.example.githubusertestapp.network.GitHubApi.Companion.REPOS_PER_PAGE
 import javax.inject.Inject
 
 class GitHubRepository @Inject constructor(private val api: GitHubApi) {
@@ -12,7 +12,7 @@ class GitHubRepository @Inject constructor(private val api: GitHubApi) {
     private suspend fun <T> safeCall(block: suspend () -> T): Result<T> {
         return try {
             Result.success(block())
-        } catch (e: CancellationException) {
+        } catch (e: kotlinx.coroutines.CancellationException) {
             throw e // Rethrow to preserve coroutine cancellation
         } catch (e: Exception) {
             Result.failure(e)
@@ -23,8 +23,16 @@ class GitHubRepository @Inject constructor(private val api: GitHubApi) {
         api.getUser(username)
     }
 
+    suspend fun searchUsers(query: String): Result<List<User>> = safeCall {
+        api.searchUsers(query).items
+    }
+
+    suspend fun searchHotRepositories(timeWindowQuery: String): Result<List<com.example.githubusertestapp.model.RepoSearchItem>> = safeCall {
+        api.searchRepositories(query = timeWindowQuery).items
+    }
+
     suspend fun getUserRepos(username: String): Result<List<Repo>> = safeCall {
-        api.getUserRepos(username)
+        api.getUserRepos(username, REPOS_PER_PAGE)
     }
 
     suspend fun getRepoDetails(user: String, repo: String): Result<Repo> = safeCall {

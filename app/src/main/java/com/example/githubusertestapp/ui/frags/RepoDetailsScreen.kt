@@ -17,10 +17,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,14 +36,20 @@ import coil.compose.AsyncImage
 import com.example.githubusertestapp.ui.components.TopBar
 import com.example.githubusertestapp.utils.Resource
 import com.example.githubusertestapp.viewModel.DetailsViewModel
+import com.example.githubusertestapp.viewModel.WatchlistViewModel
+import kotlinx.coroutines.launch
 
 @Composable
 fun RepoDetailsScreen(user: String, repo: String, navController: NavController,
-                      viewModel: DetailsViewModel = hiltViewModel()) {
+                      viewModel: DetailsViewModel = hiltViewModel(),
+                      watchlistViewModel: WatchlistViewModel = hiltViewModel()) {
     LaunchedEffect(user, repo) { viewModel.loadDetails(user, repo) }
     val headerState = viewModel.headerState
     val tagsState = viewModel.tagsState
     val colors = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    val fullName = "$user/$repo"
+    val isWatched = watchlistViewModel.items.any { it.fullName == fullName }
     Scaffold(
         topBar = {
             TopBar(title = "Repo Details", onBack = { navController.popBackStack() })
@@ -81,6 +92,17 @@ fun RepoDetailsScreen(user: String, repo: String, navController: NavController,
                                     "Forks: ${repoInfo.forks_count} Stars: ${repoInfo.stargazers_count}",
                                     color = colors.onSurfaceVariant
                                 )
+                                Spacer(Modifier.height(8.dp))
+                                Button(
+                                    onClick = {
+                                        scope.launch { watchlistViewModel.toggle(fullName) }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (isWatched) colors.errorContainer else colors.primary
+                                    )
+                                ) {
+                                    Text(if (isWatched) "Unfollow Repo" else "Follow Repo")
+                                }
                             }
                         }
                         Spacer(Modifier.height(16.dp))

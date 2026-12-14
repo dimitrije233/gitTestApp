@@ -12,10 +12,12 @@ import androidx.compose.ui.text.TextStyle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.example.githubusertestapp.ui.frags.MainHubScreen
 import com.example.githubusertestapp.ui.frags.ProfileScreen
 import com.example.githubusertestapp.ui.frags.RepoDetailsScreen
 import com.example.githubusertestapp.ui.frags.ReposScreen
 import com.example.githubusertestapp.ui.frags.UsernameInputScreen
+import com.example.githubusertestapp.ui.frags.WatchlistScreen
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -42,8 +44,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun GitHubApp() {
     val navController = rememberNavController()
-    NavHost(navController, startDestination = "input") {
-        composable("input") { UsernameInputScreen(navController) }
+    NavHost(navController, startDestination = "hub") {
+        composable("hub") { MainHubScreen(navController) }
         composable("repos/{username}") { backStackEntry ->
             val username = backStackEntry.arguments?.getString("username") ?: ""
             ReposScreen(username = username, navController = navController)
