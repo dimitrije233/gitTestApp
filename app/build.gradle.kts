@@ -1,16 +1,14 @@
-import org.jetbrains.kotlin.kapt3.base.Kapt.kapt
-
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("kotlin-kapt")
-    id("dagger.hilt.android.plugin")
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compiler.extension)
+    alias(libs.plugins.google.devtools.ksp)
+    alias(libs.plugins.dagger.hilt)
 }
 
 android {
     namespace = "com.example.githubusertestapp"
     compileSdk = 34
-
 
     defaultConfig {
         applicationId = "com.example.githubusertestapp"
@@ -31,9 +29,6 @@ android {
             )
         }
     }
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.4.1"
-    }
     buildFeatures {
         compose = true
     }
@@ -41,38 +36,48 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
+    kotlin {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
     }
 }
 
 dependencies {
 
-    implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation("com.google.android.material:material:1.12.0")
-    implementation("androidx.compose.ui:ui-graphics-android:1.7.8")
-    implementation("com.google.android.datatransport:transport-runtime:4.0.0")
-    testImplementation("junit:junit:4.13.2")
-    implementation("com.squareup.retrofit2:retrofit:2.9.0")
-    androidTestImplementation("androidx.test.ext:junit:1.2.1")
-    implementation("androidx.test.espresso:espresso-core:3.6.1")
-    implementation("com.google.dagger:hilt-android:2.48")
-    implementation("com.squareup.retrofit2:converter-gson:2.9.0")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+    // Note: The following libraries are available via the libraries version catalog
+    implementation(libs.androidx.core)
+    implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.material)
+    implementation(libs.androidx.lifecycle)
+    implementation(libs.androidx.navigation)
+    implementation(libs.androidx.hilt)
+    implementation(libs.hilt.android)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+
+    // KSP (migrated from KAPT)
+    ksp(libs.hilt.compiler.ksp)
+    ksp(libs.room.compiler.ksp)
+
+    implementation(platform(libs.androidx.compose.bom))
     implementation("androidx.navigation:navigation-compose:2.8.9")
-    implementation("androidx.compose.material3:material3-android:1.3.1")
-    implementation("androidx.compose.ui:ui:1.7.8")
-    implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
-    implementation("io.coil-kt:coil-compose:2.4.0")
-    kapt ("com.google.dagger:hilt-compiler:2.48")
 
-    // Room database for Watchlist
-    val roomVersion = "2.6.1"
-    implementation("androidx.room:room-runtime:$roomVersion")
-    implementation("androidx.room:room-ktx:$roomVersion")
-    kapt("androidx.room:room-compiler:$roomVersion")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.material3:material3")
+    implementation(libs.androidx.activity.compose)
 
+    // OkHttp
+    implementation(libs.okhttp)
 
+    implementation(libs.retrofit)
+    implementation(libs.gson)
+    implementation(libs.retrofit.converter.gson)
 
+    implementation(libs.coil)
+    implementation(libs.coil.compose)
 
+    testImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.espresso.core)
 }

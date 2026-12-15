@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,29 +42,38 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.example.githubusertestapp.utils.Resource
+import com.example.githubusertestapp.viewModel.HotRepositoriesViewModel
 import com.example.githubusertestapp.viewModel.SearchUsersViewModel
 import com.example.githubusertestapp.viewModel.WatchlistViewModel
+import kotlinx.coroutines.launch
 
 @Composable
 fun MainHubScreen(
     navController: NavController,
+    isDarkTheme: Boolean,
+    onToggleTheme: () -> Unit,
     searchUsersViewModel: SearchUsersViewModel = hiltViewModel(),
-    watchlistViewModel: WatchlistViewModel = hiltViewModel()
+    watchlistViewModel: WatchlistViewModel = hiltViewModel(),
+    hotRepositoriesViewModel: HotRepositoriesViewModel = hiltViewModel()
 ) {
     var selectedTab by remember { mutableStateOf(0) }
     val colors = MaterialTheme.colorScheme
     val searchState = searchUsersViewModel.state
     val searchQuery = searchUsersViewModel.query
     val watchlistItems = watchlistViewModel.items
+    val hotState = hotRepositoriesViewModel.state
+    val scope = rememberCoroutineScope()
 
     ScaffoldWithTabs(
         selectedTab = selectedTab,
         onTabSelected = { selectedTab = it },
-        colors = colors
+        colors = colors,
+        isDarkTheme = isDarkTheme,
+        onToggleTheme = onToggleTheme
     ) {
         when (selectedTab) {
             0 -> {
-                // User & Profile Discovery Tab (searches substring matching e.g. "jack")
+                // User & Profile Discovery Tab
                 Column(
                     modifier = Modifier.fillMaxSize().padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -176,6 +186,112 @@ fun MainHubScreen(
                     }
                 }
             }
+            2 -> {
+                // Hot Repositories Tab
+                val hotMode = hotRepositoriesViewModel.currentMode
+                Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+                    Text("Hot Repositories", color = colors.onSurface, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleLarge)
+                    Text("Trending GitHub repositories gaining rapid attention", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(12.dp))
+
+                    // Time window filter buttons
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf("Day", "Week", "Month").forEach { mode ->
+                            val isSelected = hotMode == mode
+                            Button(
+                                onClick = { hotRepositoriesViewModel.loadHotRepos(mode) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isSelected) colors.primary else colors.surfaceVariant
+                                ),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = mode,
+                                    color = if (isSelected) colors.onPrimary else colors.onSurface
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+
+                    when (hotState) {
+                        is Resource.Loading -> {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = colors.primary)
+                            }
+                        }
+                        is Resource.Error -> {
+                            Text("Error: ${hotState.message}", color = colors.error)
+                        }
+                        is Resource.Success -> {
+                            val hotRepos = hotState.data
+                            if (hotRepos.isEmpty()) {
+                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("No hot repositories found.", color = colors.onSurfaceVariant)
+                                }
+                            } else {
+                                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                    items(hotRepos, key = { it.id }) { repo ->
+                                        val isWatched = watchlistItems.any { it.fullName == repo.fullName }
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    val parts = repo.fullName.split("/")
+                                                    if (parts.size == 2) {
+                                                        navController.navigate("details/${parts[0]}/${parts[1]}")
+                                                    }
+                                                }
+                                                .padding(vertical = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            AsyncImage(
+                                                model = repo.owner.avatar_url,
+                                                contentDescription = "Avatar of ${repo.owner.login}",
+                                                modifier = Modifier.size(50.dp).clip(CircleShape)
+                                            )
+                                            Spacer(Modifier.width(12.dp))
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(repo.fullName, color = colors.onSurface, style = MaterialTheme.typography.titleMedium)
+                                                }
+                                                Text(
+                                                    "Stars: ${repo.stargazers_count} • Forks: ${repo.forks_count}",
+                                                    color = colors.primary,
+                                                    style = MaterialTheme.typography.bodySmall
+                                                )
+                                                Text(
+                                                    "Last pushed: ${repo.pushed_at?.substringBefore("T") ?: "Recent"} • Rapid star velocity",
+                                                    color = colors.onSurfaceVariant,
+                                                    style = MaterialTheme.typography.labelSmall
+                                                )
+                                            }
+                                            Button(
+                                                onClick = {
+                                                    val parts = repo.fullName.split("/")
+                                                    if (parts.size == 2) {
+                                                        scope.launch { watchlistViewModel.toggle(repo.fullName) }
+                                                    }
+                                                },
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = if (isWatched) colors.errorContainer else colors.primary
+                                                )
+                                            ) {
+                                                Text(if (isWatched) "Unfollow" else "Follow", color = if (isWatched) colors.error else colors.onPrimary)
+                                            }
+                                        }
+                                        HorizontalDivider(color = colors.surfaceVariant, modifier = Modifier.height(1.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -186,6 +302,8 @@ fun ScaffoldWithTabs(
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
     colors: androidx.compose.material3.ColorScheme,
+    isDarkTheme: Boolean,
+    onToggleTheme: () -> Unit,
     content: @Composable () -> Unit
 ) {
     androidx.compose.material3.Scaffold(
@@ -193,6 +311,15 @@ fun ScaffoldWithTabs(
             Column(modifier = Modifier.background(colors.background)) {
                 androidx.compose.material3.CenterAlignedTopAppBar(
                     title = { Text("GitHub Companion", color = colors.onSurface, fontFamily = FontFamily.Monospace) },
+                    actions = {
+                        Button(
+                            onClick = onToggleTheme,
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceVariant),
+                            modifier = Modifier.padding(end = 8.dp)
+                        ) {
+                            Text(if (isDarkTheme) "☀️ Light" else "🌙 Dark", color = colors.onSurface)
+                        }
+                    },
                     colors = androidx.compose.material3.TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = colors.background)
                 )
                 ScrollableTabRow(
@@ -210,6 +337,11 @@ fun ScaffoldWithTabs(
                         selected = selectedTab == 1,
                         onClick = { onTabSelected(1) },
                         text = { Text("Watchlist", color = if (selectedTab == 1) colors.primary else colors.onSurfaceVariant) }
+                    )
+                    Tab(
+                        selected = selectedTab == 2,
+                        onClick = { onTabSelected(2) },
+                        text = { Text("🔥 Hot Repos", color = if (selectedTab == 2) colors.primary else colors.onSurfaceVariant) }
                     )
                 }
                 HorizontalDivider(color = colors.surfaceVariant, modifier = Modifier.height(1.dp))

@@ -31,7 +31,17 @@ class SearchUsersViewModel @Inject constructor(
         viewModelScope.launch {
             state = Resource.Loading
             repository.searchUsers(newQuery).fold(
-                onSuccess = { state = Resource.Success(it) },
+                onSuccess = { users ->
+                    // Filter or sort so exact/prefix matches come first, and only relevant usernames are shown
+                    val filtered = users.filter {
+                        it.login.contains(newQuery, ignoreCase = true)
+                    }.sortedWith(compareByDescending<User> {
+                        it.login.equals(newQuery, ignoreCase = true)
+                    }.thenByDescending {
+                        it.login.startsWith(newQuery, ignoreCase = true)
+                    })
+                    state = Resource.Success(filtered)
+                },
                 onFailure = { state = Resource.Error(it.message ?: "Search failed") }
             )
         }

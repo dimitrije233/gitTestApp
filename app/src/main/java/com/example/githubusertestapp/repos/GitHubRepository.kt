@@ -27,8 +27,8 @@ class GitHubRepository @Inject constructor(private val api: GitHubApi) {
         api.searchUsers(query).items
     }
 
-    suspend fun searchHotRepositories(timeWindowQuery: String): Result<List<com.example.githubusertestapp.model.RepoSearchItem>> = safeCall {
-        api.searchRepositories(query = timeWindowQuery).items
+    suspend fun searchHotRepositories(timeWindowQuery: String, sort: String = "stars"): Result<List<com.example.githubusertestapp.model.RepoSearchItem>> = safeCall {
+        api.searchHotRepositories(query = timeWindowQuery, sort = sort).items
     }
 
     suspend fun getUserRepos(username: String): Result<List<Repo>> = safeCall {
