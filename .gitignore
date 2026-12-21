@@ -13,3 +13,7 @@
 .externalNativeBuild
 .cxx
 local.properties
+.idea/
+hot/__pycache__/
+*.pyc
+__pycache__/

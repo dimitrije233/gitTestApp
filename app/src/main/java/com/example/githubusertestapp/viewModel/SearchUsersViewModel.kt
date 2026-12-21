@@ -9,6 +9,7 @@ import com.example.githubusertestapp.model.User
 import com.example.githubusertestapp.repos.GitHubRepository
 import com.example.githubusertestapp.utils.Resource
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -22,13 +23,17 @@ class SearchUsersViewModel @Inject constructor(
     var query by mutableStateOf("")
         private set
 
+    private var searchJob: Job? = null
+
     fun onQueryChange(newQuery: String) {
         query = newQuery
         if (newQuery.isBlank()) {
+            searchJob?.cancel()
             state = Resource.Success(emptyList())
             return
         }
-        viewModelScope.launch {
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
             state = Resource.Loading
             repository.searchUsers(newQuery).fold(
                 onSuccess = { users ->

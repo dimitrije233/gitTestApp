@@ -1,4 +1,3 @@
-claude --resume 49e0f199-2f25-4783-a050-14370e67cf7d
 
 # CLAUDE.md — GitHub Release Tracker + Hot Repositories
 

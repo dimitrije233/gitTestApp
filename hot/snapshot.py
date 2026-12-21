@@ -55,6 +55,7 @@ class Snapshot:
     stars: int
     forks: int
     pushed_at: str
+    owner_avatar_url: str
 
     def to_dict(self) -> dict:
         return {
@@ -63,6 +64,7 @@ class Snapshot:
             "stars": self.stars,
             "forks": self.forks,
             "pushed_at": self.pushed_at,
+            "owner_avatar_url": self.owner_avatar_url,
         }
 
 
@@ -102,8 +104,10 @@ def parse_repo(item: dict) -> Snapshot | None:
     """
     full_name = item.get("full_name")
     stars = item.get("stargazers_count")
-    if not isinstance(full_name, str) or not isinstance(stars, int):
+    owner = item.get("owner")
+    if not isinstance(full_name, str) or not isinstance(stars, int) or not isinstance(owner, dict):
         return None
+    avatar_url = owner.get("avatar_url")
     forks = item.get("forks_count")
     return Snapshot(
         date="",
@@ -111,6 +115,7 @@ def parse_repo(item: dict) -> Snapshot | None:
         stars=stars,
         forks=forks if isinstance(forks, int) else 0,
         pushed_at=item.get("pushed_at") or "",
+        owner_avatar_url=avatar_url if isinstance(avatar_url, str) else "",
     )
 
 
@@ -133,6 +138,7 @@ def collect_snapshots(client, queries: list[str], today: str,
                 stars=snapshot.stars,
                 forks=snapshot.forks,
                 pushed_at=snapshot.pushed_at,
+                owner_avatar_url=snapshot.owner_avatar_url,
             )
     return [seen[name] for name in sorted(seen)]
 
@@ -236,18 +242,41 @@ class GitHubClient:
 
     @staticmethod
     def _should_retry(error: urllib.error.HTTPError) -> bool:
-        return error.code in (403, 429) and error.headers.get("x-ratelimit-remaining") == "0"
+        # 429 (rate limited now) is retried on its own, without needing
+        # x-ratelimit-remaining to have shown up as "0", while 403 is only a
+        # retry when the official limit has been exhausted.
+        if error.code == 429:
+            return True
+        return error.code == 403 and error.headers.get("x-ratelimit-remaining") == "0"
 
     @staticmethod
     def _wait_for_rate_limit(error: urllib.error.HTTPError) -> None:
         import time
-        reset = error.headers.get("x-ratelimit-reset")
-        if reset and reset.isdigit():
-            delay = max(0, int(reset) - int(time.time())) + 1
-        else:
+        delay = GitHubClient._retry_delay(error)
+        if delay is None:
             delay = 60
         print(f"Rate limit reached, waiting {delay}s", file=sys.stderr)
         time.sleep(min(delay, 300))
+
+    @staticmethod
+    def _retry_delay(error: urllib.error.HTTPError) -> int | None:
+        """Seconds to wait before retrying, from Retry-After if present.
+
+        ``Retry-After`` is honored over ``x-ratelimit-reset`` because the
+        server sent it as an explicit instruction. A fractional or invalid
+        value falls back to the reset header, then to a fixed 60s.
+        """
+        retry_after = error.headers.get("Retry-After")
+        if retry_after:
+            try:
+                return max(0, int(float(retry_after)))
+            except ValueError:
+                pass
+        reset = error.headers.get("x-ratelimit-reset")
+        if reset and reset.isdigit():
+            import time
+            return max(0, int(reset) - int(time.time())) + 1
+        return None
 
 
 def main(argv: list[str]) -> int:

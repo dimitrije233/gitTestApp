@@ -28,14 +28,6 @@ interface GitHubApi {
         @Query("per_page") perPage: Int = 20
     ): com.example.githubusertestapp.model.RepoSearchResponse
 
-    @GET("search/repositories")
-    suspend fun searchHotRepositories(
-        @Query("q") query: String,
-        @Query("sort") sort: String = "stars",
-        @Query("order") order: String = "desc",
-        @Query("per_page") perPage: Int = 20
-    ): com.example.githubusertestapp.model.RepoSearchResponse
-
     @GET("users/{user}")
     suspend fun getUser(@Path("user") user: String): User
 
@@ -56,4 +48,10 @@ interface GitHubApi {
         @Path("user") user: String,
         @Path("repo") repo: String
     ): List<Tag>
+
+    @GET("repos/{user}/{repo}/readme")
+    suspend fun getRepoReadme(
+        @Path("user") user: String,
+        @Path("repo") repo: String
+    ): com.example.githubusertestapp.model.ReadmeResponse
 }

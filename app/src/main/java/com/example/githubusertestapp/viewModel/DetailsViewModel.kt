@@ -29,6 +29,8 @@ class DetailsViewModel @Inject constructor(
         private set
     var tagsState by mutableStateOf<Resource<List<Tag>>>(Resource.Loading)
         private set
+    var readmeState by mutableStateOf<Resource<String>>(Resource.Loading)
+        private set
 
     init {
         val user = savedStateHandle.get<String>(KEY_USER) ?: ""
@@ -45,15 +47,18 @@ class DetailsViewModel @Inject constructor(
         viewModelScope.launch {
             headerState = Resource.Loading
             tagsState = Resource.Loading
+            readmeState = Resource.Loading
 
             // Run requests in parallel
             val deferredUser = async { repository.getUser(user) }
             val deferredRepo = async { repository.getRepoDetails(user, repo) }
             val deferredTags = async { repository.getRepoTags(user, repo) }
+            val deferredReadme = async { repository.getRepoReadme(user, repo) }
 
             val userResult = deferredUser.await()
             val repoResult = deferredRepo.await()
             val tagsResult = deferredTags.await()
+            val readmeResult = deferredReadme.await()
 
             if (userResult.isSuccess && repoResult.isSuccess) {
                 headerState = Resource.Success(userResult.getOrThrow() to repoResult.getOrThrow())
@@ -64,6 +69,11 @@ class DetailsViewModel @Inject constructor(
             tagsState = tagsResult.fold(
                 onSuccess = { Resource.Success(it) },
                 onFailure = { Resource.Error(it.message ?: "Failed loading tags") }
+            )
+
+            readmeState = readmeResult.fold(
+                onSuccess = { Resource.Success(it) },
+                onFailure = { Resource.Error(it.message ?: "README not available") }
             )
         }
     }

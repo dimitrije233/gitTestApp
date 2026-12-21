@@ -27,10 +27,6 @@ class GitHubRepository @Inject constructor(private val api: GitHubApi) {
         api.searchUsers(query).items
     }
 
-    suspend fun searchHotRepositories(timeWindowQuery: String, sort: String = "stars"): Result<List<com.example.githubusertestapp.model.RepoSearchItem>> = safeCall {
-        api.searchHotRepositories(query = timeWindowQuery, sort = sort).items
-    }
-
     suspend fun getUserRepos(username: String): Result<List<Repo>> = safeCall {
         api.getUserRepos(username, REPOS_PER_PAGE)
     }
@@ -41,5 +37,16 @@ class GitHubRepository @Inject constructor(private val api: GitHubApi) {
 
     suspend fun getRepoTags(user: String, repo: String): Result<List<Tag>> = safeCall {
         api.getRepoTags(user, repo)
+    }
+
+    suspend fun getRepoReadme(user: String, repo: String): Result<String> = safeCall {
+        val resp = api.getRepoReadme(user, repo)
+        if (resp.encoding == "base64") {
+            val clean = resp.content.replace("\n", "").replace("\r", "")
+            val decoded = android.util.Base64.decode(clean, android.util.Base64.DEFAULT)
+            String(decoded, Charsets.UTF_8)
+        } else {
+            resp.content
+        }
     }
 }

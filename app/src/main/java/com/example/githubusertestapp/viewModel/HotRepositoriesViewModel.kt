@@ -5,50 +5,44 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.githubusertestapp.model.RepoSearchItem
-import com.example.githubusertestapp.repos.GitHubRepository
+import com.example.githubusertestapp.model.HotRepo
+import com.example.githubusertestapp.repos.HotSnapshotsRepository
 import com.example.githubusertestapp.utils.Resource
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
 class HotRepositoriesViewModel @Inject constructor(
-    private val repository: GitHubRepository
+    private val snapshotSource: HotSnapshotsRepository
 ) : ViewModel() {
-    var state by mutableStateOf<Resource<List<RepoSearchItem>>>(Resource.Loading)
+    var state by mutableStateOf<Resource<List<HotRepo>>>(Resource.Loading)
         private set
 
     var currentMode by mutableStateOf("Week")
         private set
 
+    private var loadJob: Job? = null
+
+    private val windowDays = mapOf("Day" to 1, "Week" to 7, "Month" to 30)
+
     init {
         loadHotRepos("Week")
     }
 
-    fun loadHotRepos(mode: String = currentMode) {
+    fun loadHotRepos(mode: String) {
+        if (!windowDays.containsKey(mode)) return
         currentMode = mode
-        val calendar = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"))
-        when (mode) {
-            "Day" -> calendar.add(java.util.Calendar.DAY_OF_YEAR, -1)
-            "Month" -> calendar.add(java.util.Calendar.DAY_OF_YEAR, -30)
-            else -> calendar.add(java.util.Calendar.DAY_OF_YEAR, -7) // Week
-        }
-        val dateFormat = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply {
-            timeZone = java.util.TimeZone.getTimeZone("UTC")
-        }
-        val dateStr = dateFormat.format(calendar.time)
-
-        val (query, sort) = when (mode) {
-            "Day" -> Pair("pushed:>$dateStr stars:>1", "updated")
-            "Month" -> Pair("pushed:>$dateStr stars:>100", "stars")
-            else -> Pair("pushed:>$dateStr stars:>10", "stars") // Week
-        }
-        viewModelScope.launch {
+        // Cancel any pending load so a slower previous mode calculation
+        // can never overwrite the state of a newer mode selection.
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             state = Resource.Loading
-            repository.searchHotRepositories(query, sort).fold(
+            val daysBack = windowDays[mode]!!
+            snapshotSource.loadHot(daysBack).fold(
                 onSuccess = { state = Resource.Success(it) },
-                onFailure = { state = Resource.Error(it.message ?: "Failed to load hot repos") }
+                onFailure = { state = Resource.Error(it.message ?: "Failed to load hot repositories") }
             )
         }
     }

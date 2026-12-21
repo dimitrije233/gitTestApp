@@ -22,8 +22,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -191,7 +191,7 @@ fun MainHubScreen(
                 val hotMode = hotRepositoriesViewModel.currentMode
                 Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                     Text("Hot Repositories", color = colors.onSurface, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleLarge)
-                    Text("Trending GitHub repositories gaining rapid attention", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Text("Repositories gaining stars fastest, computed from the bundled daily snapshot history (no live search)", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.height(12.dp))
 
                     // Time window filter buttons
@@ -229,19 +229,29 @@ fun MainHubScreen(
                         }
                         is Resource.Success -> {
                             val hotRepos = hotState.data
+                            val windowLabel = when (hotMode) {
+                                "Day" -> "1 day"
+                                "Week" -> "7 days"
+                                "Month" -> "30 days"
+                                else -> "window"
+                            }
                             if (hotRepos.isEmpty()) {
                                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text("No hot repositories found.", color = colors.onSurfaceVariant)
+                                    Text(
+                                        "No repositories show star growth in this window yet. Snapshots are collected daily.",
+                                        color = colors.onSurfaceVariant,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                    )
                                 }
                             } else {
                                 LazyColumn(modifier = Modifier.fillMaxSize()) {
-                                    items(hotRepos, key = { it.id }) { repo ->
-                                        val isWatched = watchlistItems.any { it.fullName == repo.fullName }
+                                    items(hotRepos, key = { it.fullName }) { repo ->
+                                        val parts = repo.fullName.split("/")
+                                        val isWatched = parts.size == 2 && watchlistItems.any { it.fullName == repo.fullName }
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .clickable {
-                                                    val parts = repo.fullName.split("/")
                                                     if (parts.size == 2) {
                                                         navController.navigate("details/${parts[0]}/${parts[1]}")
                                                     }
@@ -249,30 +259,42 @@ fun MainHubScreen(
                                                 .padding(vertical = 12.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            AsyncImage(
-                                                model = repo.owner.avatar_url,
-                                                contentDescription = "Avatar of ${repo.owner.login}",
-                                                modifier = Modifier.size(50.dp).clip(CircleShape)
-                                            )
+                                            if (!repo.ownerAvatarUrl.isNullOrBlank()) {
+                                                AsyncImage(
+                                                    model = repo.ownerAvatarUrl,
+                                                    contentDescription = "Avatar of owner",
+                                                    modifier = Modifier.size(50.dp).clip(CircleShape)
+                                                )
+                                            } else {
+                                                Box(
+                                                    modifier = Modifier.size(50.dp).clip(CircleShape)
+                                                        .background(if (isDarkTheme) colors.primaryContainer else colors.secondaryContainer),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(
+                                                        text = parts.getOrElse(0) { repo.fullName }.firstOrNull()?.uppercase() ?: "?",
+                                                        color = if (isDarkTheme) colors.onPrimaryContainer else colors.onSecondaryContainer,
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                                    )
+                                                }
+                                            }
                                             Spacer(Modifier.width(12.dp))
                                             Column(modifier = Modifier.weight(1f)) {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Text(repo.fullName, color = colors.onSurface, style = MaterialTheme.typography.titleMedium)
-                                                }
+                                                Text(repo.fullName, color = colors.onSurface, style = MaterialTheme.typography.titleMedium)
                                                 Text(
-                                                    "Stars: ${repo.stargazers_count} • Forks: ${repo.forks_count}",
+                                                    "Stars: ${repo.currentStars} • Forks: ${repo.forks}",
                                                     color = colors.primary,
                                                     style = MaterialTheme.typography.bodySmall
                                                 )
                                                 Text(
-                                                    "Last pushed: ${repo.pushed_at?.substringBefore("T") ?: "Recent"} • Rapid star velocity",
+                                                    "Last push: ${repo.pushedAt?.substringBefore("T") ?: "unknown"} • Gained ${repo.velocity} stars in the last $windowLabel",
                                                     color = colors.onSurfaceVariant,
                                                     style = MaterialTheme.typography.labelSmall
                                                 )
                                             }
                                             Button(
                                                 onClick = {
-                                                    val parts = repo.fullName.split("/")
                                                     if (parts.size == 2) {
                                                         scope.launch { watchlistViewModel.toggle(repo.fullName) }
                                                     }
@@ -317,31 +339,33 @@ fun ScaffoldWithTabs(
                             colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceVariant),
                             modifier = Modifier.padding(end = 8.dp)
                         ) {
-                            Text(if (isDarkTheme) "☀️ Light" else "🌙 Dark", color = colors.onSurface)
+                            Text(if (isDarkTheme) "Switch to Light" else "Switch to Dark", color = colors.onSurface)
                         }
                     },
                     colors = androidx.compose.material3.TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = colors.background)
                 )
-                ScrollableTabRow(
+                TabRow(
                     selectedTabIndex = selectedTab,
                     containerColor = colors.background,
-                    contentColor = colors.primary,
-                    edgePadding = 16.dp
+                    contentColor = colors.primary
                 ) {
                     Tab(
                         selected = selectedTab == 0,
                         onClick = { onTabSelected(0) },
+                        modifier = Modifier.weight(1f),
                         text = { Text("User Search", color = if (selectedTab == 0) colors.primary else colors.onSurfaceVariant) }
                     )
                     Tab(
                         selected = selectedTab == 1,
                         onClick = { onTabSelected(1) },
+                        modifier = Modifier.weight(1f),
                         text = { Text("Watchlist", color = if (selectedTab == 1) colors.primary else colors.onSurfaceVariant) }
                     )
                     Tab(
                         selected = selectedTab == 2,
                         onClick = { onTabSelected(2) },
-                        text = { Text("🔥 Hot Repos", color = if (selectedTab == 2) colors.primary else colors.onSurfaceVariant) }
+                        modifier = Modifier.weight(1f),
+                        text = { Text("Hot Repos", color = if (selectedTab == 2) colors.primary else colors.onSurfaceVariant) }
                     )
                 }
                 HorizontalDivider(color = colors.surfaceVariant, modifier = Modifier.height(1.dp))

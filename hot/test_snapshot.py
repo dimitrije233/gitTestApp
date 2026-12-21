@@ -4,6 +4,7 @@ import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 import snapshot
 
@@ -171,6 +172,33 @@ class GitHubClientRetryTest(unittest.TestCase):
         self.assertTrue(snapshot.GitHubClient._should_retry(
             self._error(429, {"x-ratelimit-remaining": "0"})
         ))
+
+    def test_429_retries_independently_of_remaining_header(self):
+        self.assertTrue(snapshot.GitHubClient._should_retry(
+            self._error(429, {"x-ratelimit-remaining": "50"})
+        ))
+        self.assertTrue(snapshot.GitHubClient._should_retry(
+            self._error(429, {})
+        ))
+
+    def test_retry_after_header_is_honored(self):
+        delay = snapshot.GitHubClient._retry_delay(
+            self._error(429, {"Retry-After": "30"})
+        )
+        self.assertEqual(delay, 30)
+
+    def test_retry_after_fraction_is_handled(self):
+        delay = snapshot.GitHubClient._retry_delay(
+            self._error(429, {"Retry-After": "15.7"})
+        )
+        self.assertEqual(delay, 15)
+
+    def test_retry_after_invalid_falls_back_to_reset(self):
+        with mock.patch("time.time", return_value=1000):
+            delay = snapshot.GitHubClient._retry_delay(
+                self._error(429, {"x-ratelimit-reset": "1060", "Retry-After": "invalid"})
+            )
+            self.assertEqual(delay, 61)
 
     @staticmethod
     def _error(code, headers):
